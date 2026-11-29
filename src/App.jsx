@@ -12,6 +12,7 @@ import OwnerEditPage from './pages/owner/OwnerEditPage.jsx'
 import OwnerReviewsPage from './pages/owner/OwnerReviewsPage.jsx'
 import OwnerPreviewPage from './pages/owner/OwnerPreviewPage.jsx'
 import DevMapTest from './pages/DevMapTest.jsx'
+import DevComponents from './pages/DevComponents.jsx'
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
 
         {/* 개발용 테스트 (공통): 카카오 키·도메인 설정 확인 */}
         <Route path="/dev/map" element={<DevMapTest />} />
+        <Route path="/dev/components" element={<DevComponents />} />
 
         {/* 없는 주소로 들어오면 시작 화면으로 */}
         <Route path="*" element={<Navigate to="/" replace />} />

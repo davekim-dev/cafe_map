@@ -2,7 +2,10 @@
 // 만들 내용: 여유/보통/혼잡 버튼, 좌석 +/−, 홍보 노출 스위치, 구독 손님 수, 메뉴
 // 지금은 "준비 중" 임시 화면이에요. 담당자가 이 파일을 실제 화면으로 바꿔 주세요.
 import { Link } from 'react-router-dom'
-
+import Button from '../../components/common/Button.jsx'
+import Switch from '../../components/common/Switch.jsx'
+import Stepper from '../../components/common/Stepper.jsx'
+import Toast from '../../components/common/Toast.jsx'
 import { useEffect, useState } from 'react'
 
 export default function OwnerHomePage() {
@@ -21,19 +24,12 @@ useEffect(() => {
     <div className="placeholder">
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
   <h1 style={{ margin: 0, fontSize: '26px', lineHeight: 1.3 }}>내 카페 관리</h1>
-  <button
-  type="button"
-  style={{
-    backgroundColor: 'white',
-    border: '1px solid #e5dfd8',
-    borderRadius: '999px',
-    padding: '6px 16px',
-    color: '#625b55',
-    fontSize: '14px',
-  }}
+  <Button
+  variant="outline"
+  style={{ borderRadius: '999px', padding: '6px 16px', fontSize: '14px' }}
 >
   로그아웃
-</button>
+</Button>
 </header>
       <p className="meta" style={{ margin: '4px 0 20px', fontSize: '14px', color: '#716a63' }}>
   카페 온기 · 흑석동
@@ -89,30 +85,9 @@ useEffect(() => {
 </p>
   </div>
 
-  <div>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-      <button
-        type="button"
-        aria-label="남은 좌석 줄이기"
-        style={{ width: '44px', height: '44px', borderRadius: '50%', border: 'none', backgroundColor: '#f5f3ef', color: '#231f1b', fontSize: '24px' }}
-        disabled={seats === 0}
-        onClick={() => setSeats(n => n - 1)}
-      >
-        −
-      </button>
-      <strong style={{ fontSize: '30px', minWidth: '2ch', textAlign: 'center' }}>
-  {seats}
-</strong>
-      <button
-        type="button"
-        aria-label="남은 좌석 늘리기"
-        style={{ width: '44px', height: '44px', borderRadius: '50%', border: 'none', backgroundColor: '#543d2d', color: 'white', fontSize: '24px' }}
-        disabled={seats === 30}
-        onClick={() => setSeats(n => n + 1)}
-      >
-        +
-      </button>
-    </div>
+    <div>
+    <Stepper label="남은 좌석" value={seats} min={0} max={30} onChange={setSeats} />
+      
     <p style={{ margin: '4px 0 0', textAlign: 'right', fontSize: '13px', color: '#716a63' }}>
   / 30석
 </p>
@@ -127,26 +102,10 @@ useEffect(() => {
       워크인 손님이 많을 땐 잠시 꺼 두세요
     </span>
   </span>
-  <input
-  type="checkbox"
-  role="switch"
-  aria-label="지도에 홍보 노출"
+  <Switch
+  label="지도에 홍보 노출"
   checked={promotionOn}
-  onChange={event => setPromotionOn(event.target.checked)}
-  style={{
-    appearance: 'none',
-    width: '54px',
-    height: '32px',
-    flexShrink: 0,
-    border: 'none',
-    borderRadius: '999px',
-    backgroundColor: promotionOn ? '#543d2d' : '#aaa49e',
-    backgroundImage: 'radial-gradient(circle, white 0 11px, transparent 12px)',
-    backgroundSize: '28px 28px',
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: promotionOn ? 'right 2px center' : 'left 2px center',
-    cursor: 'pointer',
-  }}
+  onChange={setPromotionOn}
 />
 </label>
 </section>
@@ -189,21 +148,7 @@ useEffect(() => {
 }}>
   🔔 여유 알림 구독 손님 12명
 </p>
-{showNotice && (
-  <p
-    role="status"
-    style={{
-      margin: '12px 0 0',
-      padding: '10px 16px',
-      borderRadius: '999px',
-      backgroundColor: '#231f1b',
-      color: 'white',
-      textAlign: 'center',
-    }}
-  >
-    ✓ 매장 상태를 ‘여유’로 바꿨어요
-  </p>
-)}
+<Toast message={showNotice ? '✓ 매장 상태를 ‘여유’로 바꿨어요' : ''} />
     </div>
   )
 }

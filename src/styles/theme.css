@@ -1,0 +1,15 @@
+:root {
+  --font-family: 'Noto Sans KR', '맑은 고딕', sans-serif;
+
+  --color-primary: #5B3A29;
+  --color-primary-light: #F3ECE6;
+  --color-background: #F6F3EF;
+  --color-border: #E6E0D9;
+  --color-text: #1F1A17;
+  --color-text-muted: #6E655E;
+
+  --color-free: #2E9E5B;
+  --color-normal: #E8A317;
+  --color-busy: #D64545;
+  --color-paused: #9AA0A6;
+}
