@@ -51,6 +51,16 @@ function toKoreanError(error, action) {
 
 const cafeRef = (cafeId) => doc(db, 'cafes', cafeId)
 
+// 안내 칸별 글자 수 제한
+// ⚠️ firestore.rules의 validIntro()·hours 검사와 같은 숫자예요. 규칙을 바꾸면 여기도 같이 바꿔야 해요.
+//    (여기서 먼저 막아야 "내 카페만 바꿀 수 있어요" 같은 엉뚱한 안내 대신 정확한 이유가 떠요)
+const INTRO_LIMITS = {
+  beans: { label: '대표 원두', max: 100, path: 'intro.beans' },
+  machine: { label: '커피 머신', max: 100, path: 'intro.machine' },
+  description: { label: '사장님 한마디', max: 500, path: 'intro.description' },
+  hours: { label: '영업시간', max: 100, path: 'hours' },
+}
+
 // ── 사장 기능 6개 ─────────────────────────────────────────
 
 /**
@@ -120,12 +130,17 @@ export async function updateCafeIntro(cafeId, { beans, machine, description, hou
     throw new Error('전체 좌석은 1~500 사이의 숫자로 넣어 주세요.')
   }
 
-  // 넣은 항목만 골라서 저장 목록에 담아요.
+  // 넣은 항목만 골라서 글자 수를 검사하고 저장 목록에 담아요.
   const changes = {}
-  if (beans !== undefined) changes['intro.beans'] = String(beans).trim()
-  if (machine !== undefined) changes['intro.machine'] = String(machine).trim()
-  if (description !== undefined) changes['intro.description'] = String(description).trim()
-  if (hours !== undefined) changes.hours = String(hours).trim()
+  for (const [field, value] of Object.entries({ beans, machine, description, hours })) {
+    if (value === undefined) continue // 넣지 않은 항목은 그대로
+    const text = String(value).trim()
+    const { label, max, path } = INTRO_LIMITS[field]
+    if (text.length > max) {
+      throw new Error(`${label}은(는) ${max}자까지 쓸 수 있어요. (지금 ${text.length}자)`)
+    }
+    changes[path] = text
+  }
 
   try {
     if (totalSeats === undefined) {

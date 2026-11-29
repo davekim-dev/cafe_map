@@ -166,23 +166,30 @@ export function watchReviews(cafeId, callback, onError) {
   )
 }
 
+// 카페 ID 없이 불렀을 때 돌려줄 에러 (매번 새로 만들지 않게 하나만)
+const NO_CAFE_ERROR = new Error('카페 정보가 없어요.')
+
 /**
  * React 훅: 카페 리뷰 목록 (최신순 20개, 실시간)
  * @param {string} cafeId
  * @returns {{ reviews: object[], loading: boolean, error: Error|null }}
  */
 export function useReviews(cafeId) {
-  const [state, setState] = useState({ reviews: [], loading: true, error: null })
+  // 받은 결과를 "어느 카페 것인지(cafeId)"와 함께 저장해요. (effect 안에서 상태를 초기화하지 않으려고)
+  const [result, setResult] = useState({ cafeId: null, reviews: [], error: null })
 
   useEffect(() => {
     if (!cafeId) return undefined
-    setState({ reviews: [], loading: true, error: null })
     return watchReviews(
       cafeId,
-      (reviews) => setState({ reviews, loading: false, error: null }),
-      (error) => setState((s) => ({ ...s, loading: false, error })),
+      (reviews) => setResult({ cafeId, reviews, error: null }),
+      (error) =>
+        setResult((s) => ({ cafeId, reviews: s.cafeId === cafeId ? s.reviews : [], error })),
     )
   }, [cafeId])
 
-  return state
+  // 화면을 그릴 때 계산해서 돌려줘요.
+  if (!cafeId) return { reviews: [], loading: false, error: NO_CAFE_ERROR } // 카페 ID가 없음
+  if (result.cafeId !== cafeId) return { reviews: [], loading: true, error: null } // 아직 이 카페 결과가 안 옴
+  return { reviews: result.reviews, loading: false, error: result.error }
 }

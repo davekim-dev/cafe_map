@@ -29,7 +29,7 @@
 // ─ 데이터 ────────────────────────────────────────────────
 //   cafes/{cafeId}/subscribers/{내 uid} = { createdAt, lastSeenAt }
 //   읽기 비용: 가입 카페(isPartner=true, 지금은 카페 온기 1곳)마다 내 구독 문서 1개만 지켜봐요.
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase.js'
 import { useAuth } from './auth.js'
@@ -37,6 +37,7 @@ import { toDate } from './cafes.js'
 import { getDisplayStatus } from './displayStatus.js'
 
 const HOUR_MS = 60 * 60 * 1000 // 같은 카페 알림 간격 (1시간)
+const EMPTY = {} // 구독 정보를 아직 모를 때 쓰는 빈 객체 (늘 같은 것 하나만)
 
 const subRef = (cafeId, uid) => doc(db, 'cafes', cafeId, 'subscribers', uid)
 
@@ -107,25 +108,28 @@ export async function isSubscribed(cafeId) {
 export function useIsSubscribed(cafeId) {
   const { user } = useAuth()
   const uid = user?.uid ?? null
-  const [state, setState] = useState({ subscribed: false, loading: true })
+  // "어느 사람·카페에 대한 답인지" 표시 (로그인 안 했거나 카페가 없으면 null)
+  const key = uid && cafeId ? `${uid}/${cafeId}` : null
+
+  // 받은 답을 key와 함께 저장해요. (effect 안에서 상태를 초기화하지 않으려고)
+  const [result, setResult] = useState({ key: null, subscribed: false })
 
   useEffect(() => {
-    if (!uid || !cafeId) {
-      setState({ subscribed: false, loading: false })
-      return undefined
-    }
-    setState({ subscribed: false, loading: true })
+    if (!key) return undefined
     return onSnapshot(
       subRef(cafeId, uid),
-      (snap) => setState({ subscribed: snap.exists(), loading: false }),
+      (snap) => setResult({ key, subscribed: snap.exists() }),
       (error) => {
         console.error('[alerts.js] 알림 상태를 못 읽었어요:', error.code)
-        setState({ subscribed: false, loading: false })
+        setResult({ key, subscribed: false })
       },
     )
-  }, [uid, cafeId])
+  }, [key, uid, cafeId])
 
-  return state
+  // 화면을 그릴 때 계산해서 돌려줘요.
+  if (!key) return { subscribed: false, loading: false } // 확인할 대상이 없음
+  if (result.key !== key) return { subscribed: false, loading: true } // 아직 이 카페 답이 안 옴
+  return { subscribed: result.subscribed, loading: false }
 }
 
 // ── 배너 판단 ─────────────────────────────────────────────
@@ -245,46 +249,59 @@ export function useFreeAlerts(cafes) {
   )
 
   // 가입 카페마다 "내 구독 문서"를 지켜봐요. { [cafeId]: { lastSeenAt } | null }
-  const [subs, setSubs] = useState({})
+  // 어느 사람·카페 목록에 대한 정보인지 key와 같이 저장해요.
+  const subsKey = uid && partnerKey ? `${uid}|${partnerKey}` : null
+  const [subsState, setSubsState] = useState({ key: null, subs: EMPTY })
+
   useEffect(() => {
-    setSubs({})
-    if (!uid || !partnerKey) return undefined
+    if (!subsKey) return undefined
     const stops = partnerKey.split(',').map((cafeId) =>
       onSnapshot(
         subRef(cafeId, uid),
         (snap) => {
           // estimate: 방금 저장해서 서버 시각이 아직 없으면 내 컴퓨터 시각으로 대신
           const data = snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : null
-          setSubs((s) => ({ ...s, [cafeId]: data ? { lastSeenAt: toDate(data.lastSeenAt) } : null }))
+          setSubsState((s) => ({
+            key: subsKey,
+            subs: {
+              ...(s.key === subsKey ? s.subs : EMPTY), // 다른 key의 정보는 버려요
+              [cafeId]: data ? { lastSeenAt: toDate(data.lastSeenAt) } : null,
+            },
+          }))
         },
         (error) => console.error('[alerts.js] 구독 정보를 못 읽었어요:', error.code),
       ),
     )
     return () => stops.forEach((stop) => stop())
-  }, [uid, partnerKey])
+  }, [subsKey, uid, partnerKey])
 
-  // 판단기는 화면이 살아 있는 동안 하나만 써요.
-  const trackerRef = useRef(null)
-  if (!trackerRef.current) trackerRef.current = createAlertTracker()
+  // 지금 key와 다른 정보면 아직 모르는 것(빈 객체)으로 봐요.
+  const subs = subsState.key === subsKey ? subsState.subs : EMPTY
+
+  // 판단기는 화면이 살아 있는 동안 하나만 만들어 써요.
+  const [tracker] = useState(createAlertTracker)
   const [, rerender] = useReducer((x) => x + 1, 0)
 
   // 카페 목록·구독 정보가 바뀔 때마다 다시 판단
   useEffect(() => {
-    if (trackerRef.current.update(cafes, subs, uid)) rerender()
-  }, [cafes, subs, uid])
+    if (tracker.update(cafes, subs, uid)) rerender()
+  }, [tracker, cafes, subs, uid])
 
   // 배너 닫기: 화면에서 바로 지우고, 닫은 시각(lastSeenAt)을 저장
-  const dismiss = useCallback(async (cafeId) => {
-    if (trackerRef.current.dismiss(cafeId)) rerender()
-    const me = auth.currentUser?.uid
-    if (!me) return
-    try {
-      await updateDoc(subRef(cafeId, me), { lastSeenAt: serverTimestamp() })
-    } catch (error) {
-      // 구독을 이미 끊었으면 문서가 없어서 실패할 수 있어요. 화면에는 영향 없음.
-      console.error('[alerts.js] 닫은 시각 저장 실패:', error.code)
-    }
-  }, [])
+  const dismiss = useCallback(
+    async (cafeId) => {
+      if (tracker.dismiss(cafeId)) rerender()
+      const me = auth.currentUser?.uid
+      if (!me) return
+      try {
+        await updateDoc(subRef(cafeId, me), { lastSeenAt: serverTimestamp() })
+      } catch (error) {
+        // 구독을 이미 끊었으면 문서가 없어서 실패할 수 있어요. 화면에는 영향 없음.
+        console.error('[alerts.js] 닫은 시각 저장 실패:', error.code)
+      }
+    },
+    [tracker],
+  )
 
-  return { alerts: trackerRef.current.list(), dismiss }
+  return { alerts: tracker.list(), dismiss }
 }
