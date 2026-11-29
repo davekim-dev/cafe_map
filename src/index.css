@@ -82,3 +82,38 @@ body {
   font-size: 13px;
   text-decoration: none;
 }
+nav[aria-label="카페 관리 메뉴"] > a {
+  display: block;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+nav[aria-label="카페 관리 메뉴"] > a + a {
+  border-top: 1px solid #e5dfd8;
+}
+nav[aria-label="카페 관리 메뉴"] > a {
+  position: relative;
+  padding-right: 28px;
+}
+
+nav[aria-label="카페 관리 메뉴"] > a::after {
+  content: '›';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #716a63;
+  font-size: 22px;
+}
+nav[aria-label="카페 관리 메뉴"] > a > strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+nav[aria-label="카페 관리 메뉴"] > a > p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #716a63;
+}
