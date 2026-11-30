@@ -1,3 +1,5 @@
+// Chip 공통 부품 — 담당: 프런트 B
+// 사용 예: <Chip selected={selected} onClick={toggle}>콘센트</Chip>
 export default function Chip({ children, selected = false, onClick }) {
   return (
     <button

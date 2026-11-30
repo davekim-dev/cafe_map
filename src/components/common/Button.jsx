@@ -1,3 +1,5 @@
+// Button 공통 부품 — 담당: 프런트 B
+// 사용 예: <Button onClick={save}>저장하기</Button>
 export default function Button({
   children,
   variant = 'primary',

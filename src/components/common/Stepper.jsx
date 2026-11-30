@@ -1,3 +1,5 @@
+// Stepper 공통 부품 — 담당: 프런트 B
+// 사용 예: <Stepper label="남은 좌석" value={seats} min={0} max={30} onChange={setSeats} />
 export default function Stepper({ value, min = 0, max, onChange, label = '수량' }) {
   const buttonStyle = {
     width: '44px',

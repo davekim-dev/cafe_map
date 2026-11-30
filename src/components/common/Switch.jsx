@@ -1,3 +1,5 @@
+// Switch 공통 부품 — 담당: 프런트 B
+// 사용 예: <Switch label="홍보 노출" checked={visible} onChange={setVisible} />
 export default function Switch({ checked, onChange, label }) {
   return (
     <input

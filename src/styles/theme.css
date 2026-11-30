@@ -13,3 +13,7 @@
   --color-busy: #D64545;
   --color-paused: #9AA0A6;
 }
+
+.bottom-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}

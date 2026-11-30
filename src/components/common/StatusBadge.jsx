@@ -1,3 +1,5 @@
+// StatusBadge 공통 부품 — 담당: 프런트 B
+// 사용 예: <StatusBadge level="free" />
 import { STATUS_COLORS, STATUS_LABELS } from '../../services/displayStatus.js'
 
 export default function StatusBadge({ level }) {

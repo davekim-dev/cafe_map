@@ -1,10 +1,11 @@
+// 시작 화면 `/` — 담당: 프런트 B
+// 역할을 선택하면 해당 데모 계정으로 로그인해요.
 import { useState } from 'react'
 import { loginAsDemo } from '../services/auth.js'
 import Button from '../components/common/Button.jsx'
 
 export default function StartPage() {
   const [loadingRole, setLoadingRole] = useState(null)
-
   const [loginError, setLoginError] = useState('')
   // 이동할 화면은 App이 로그인한 사용자의 실제 역할을 확인한 뒤 결정해요.
   async function handleLogin(role) {
@@ -72,14 +73,15 @@ export default function StartPage() {
           데모 계정 mock_customer
         </small>
 
-       <Button
-       onClick={() => handleLogin('owner')}
-  disabled={loadingRole !== null}
-  style={{
-          minHeight: '56px',
-          border: '2px solid white',
-          borderRadius: '14px',
-        }}>
+        <Button
+          onClick={() => handleLogin('owner')}
+          disabled={loadingRole !== null}
+          style={{
+            minHeight: '56px',
+            border: '2px solid white',
+            borderRadius: '14px',
+          }}
+        >
           {loadingRole === 'owner' ? '로그인 중…' : '사장님으로 시작하기'}
         </Button>
         <small style={{ color: '#eee4dc' }}>데모 계정 mock_owner (카페 온기)</small>
