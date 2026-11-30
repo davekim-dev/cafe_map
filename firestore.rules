@@ -1,0 +1,210 @@
+rules_version = '2';
+
+// Firestore 권한 규칙 — 담당: 백엔드 계정
+// "누가 어떤 데이터를 읽고 바꿀 수 있는지" 정하는 파일이에요.
+// 여기서 막지 않으면 로그인한 누구나 남의 카페 상태를 바꿀 수 있어요.
+//
+// ⚠️ 이 파일을 고쳐도 바로 적용되지 않아요. PM이 Firebase에 올려야(배포) 적용돼요.
+// ⚠️ scripts/의 Python(관리자 키)은 이 규칙을 거치지 않아요. (reset_demo.py, seed_cafes.py는 그대로 동작)
+// ⚠️ 리뷰 키워드 목록이 바뀌면 src/constants/keywords.js와 아래 keywords()를 같이 고쳐야 해요.
+//
+// 앱 코드(src/services)가 저장하는 모양에 맞춰 만들었어요:
+//   owner.js → cafes 수정 · reviews 답글 / reviews.js → 리뷰·키워드 집계·reviewLocks / alerts.js → subscribers
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── 공통 도우미 ───────────────────────────────────────
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // 내 users 문서의 role ('owner' | 'customer')
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(me())).data.role;
+    }
+
+    function isCustomer() {
+      return signedIn() && myRole() == 'customer';
+    }
+
+    // 이 카페의 사장님인지 (cafes/{cafeId}.ownerUid == 내 uid)
+    function isOwnerOf(cafeId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/cafes/$(cafeId)).data.get('ownerUid', null) == me();
+    }
+
+    // 리뷰 키워드 10개 (src/constants/keywords.js와 같아야 해요)
+    function keywords() {
+      return ['커피', '디저트', '다양성', '카공', '얘기', '조용', '데이트', '화장실', '콘센트 유무', '편한 의자'];
+    }
+
+    // 이번 요청에서 내 reviewLocks 문서를 "지금 시각"으로 같이 저장하는지 (= 리뷰를 쓰는 중인지)
+    function writingReviewNow(cafeId) {
+      return getAfter(/databases/$(database)/documents/cafes/$(cafeId)/reviewLocks/$(me()))
+        .data.get('lastReviewAt', null) == request.time;
+    }
+
+    // ── users: 본인만 읽기, 앱에서는 아무도 못 바꿈 (role·ownedCafeId는 reset_demo.py만) ──
+
+    match /users/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if false;
+    }
+
+    // ── cafes ─────────────────────────────────────────────
+
+    match /cafes/{cafeId} {
+      // 카페 정보는 공개 정보라 누구나 읽기 (/dev/map 확인 화면도 로그인 없이 열려요)
+      allow read: if true;
+
+      // 카페를 앱에서 새로 만들거나 지우지 않아요 (scripts만)
+      allow create, delete: if false;
+
+      // 수정은 두 경우만: ① 사장님이 자기 카페 ② 손님이 리뷰를 쓰면서 키워드 +1
+      allow update: if ownerCafeUpdate() || reviewKeywordUpdate(cafeId);
+
+      // ① 사장님: 상태·좌석·안내·영업시간·노출만 (owner.js)
+      function ownerCafeUpdate() {
+        let after = request.resource.data;
+        let changed = after.diff(resource.data).affectedKeys();
+        return signedIn()
+          && resource.data.get('ownerUid', null) == me()
+          && changed.hasOnly(['status', 'seats', 'intro', 'hours', 'visibility'])
+          && (!('status' in changed) || validStatus(after.status))
+          && (!('seats' in changed) || validSeats(after.seats))
+          && (!('intro' in changed) || validIntro(after.intro))
+          && (!('hours' in changed) || (after.hours is string && after.hours.size() <= 100))
+          && (!('visibility' in changed) || after.visibility in ['visible', 'paused']);
+      }
+
+      // 혼잡도: 여유·보통·혼잡 + 바꾼 시각은 서버 시각
+      function validStatus(status) {
+        return status is map
+          && status.keys().hasOnly(['level', 'updatedAt'])
+          && status.level in ['free', 'normal', 'busy']
+          && status.updatedAt == request.time;
+      }
+
+      // 좌석: 0 ≤ 남은 좌석 ≤ 전체 좌석 ≤ 500 + 바꾼 시각은 서버 시각
+      function validSeats(seats) {
+        return seats is map
+          && seats.keys().hasOnly(['available', 'total', 'updatedAt'])
+          && seats.available is int && seats.total is int
+          && seats.available >= 0
+          && seats.available <= seats.total
+          && seats.total >= 1 && seats.total <= 500
+          && seats.updatedAt == request.time;
+      }
+
+      // 안내: 원두·머신·한마디 (글자)
+      function validIntro(intro) {
+        return intro is map
+          && intro.keys().hasOnly(['beans', 'machine', 'description'])
+          && intro.get('beans', '') is string && intro.get('beans', '').size() <= 100
+          && intro.get('machine', '') is string && intro.get('machine', '').size() <= 100
+          && intro.get('description', '') is string && intro.get('description', '').size() <= 500;
+      }
+
+      // ② 손님: 리뷰를 쓰는 같은 요청 안에서 keywordCounts만, 키워드마다 +1까지만 (reviews.js)
+      function reviewKeywordUpdate(cafeId) {
+        let before = resource.data.get('keywordCounts', {});
+        let after = request.resource.data.get('keywordCounts', {});
+        return isCustomer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['keywordCounts'])
+          && after.diff(before).affectedKeys().hasOnly(keywords())
+          && after.diff(before).affectedKeys().size() >= 1
+          && plusOneOrSame(before, after, '커피')
+          && plusOneOrSame(before, after, '디저트')
+          && plusOneOrSame(before, after, '다양성')
+          && plusOneOrSame(before, after, '카공')
+          && plusOneOrSame(before, after, '얘기')
+          && plusOneOrSame(before, after, '조용')
+          && plusOneOrSame(before, after, '데이트')
+          && plusOneOrSame(before, after, '화장실')
+          && plusOneOrSame(before, after, '콘센트 유무')
+          && plusOneOrSame(before, after, '편한 의자')
+          && writingReviewNow(cafeId);
+      }
+
+      function plusOneOrSame(before, after, k) {
+        return after.get(k, 0) == before.get(k, 0) || after.get(k, 0) == before.get(k, 0) + 1;
+      }
+
+      // ── 리뷰 ──────────────────────────────────────────
+      match /reviews/{reviewId} {
+        allow read: if signedIn();
+
+        // 손님만, 내 이름으로, 24시간에 1번 (reviewLocks와 같은 요청으로 저장해야 해요)
+        allow create: if isCustomer() && validNewReview(cafeId);
+
+        // 사장님은 자기 카페 리뷰에 답글만 (owner.js의 replyToReview)
+        allow update: if isOwnerOf(cafeId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerReply', 'ownerReplyAt'])
+          && request.resource.data.ownerReply is string
+          && request.resource.data.ownerReply.size() >= 1
+          && request.resource.data.ownerReply.size() <= 300
+          && request.resource.data.ownerReplyAt == request.time;
+
+        allow delete: if false;
+
+        function validNewReview(cafeId) {
+          let r = request.resource.data;
+          let lockPath = /databases/$(database)/documents/cafes/$(cafeId)/reviewLocks/$(me());
+          return r.keys().hasOnly(['uid', 'nickname', 'keywords', 'text', 'createdAt', 'ownerReply'])
+            && r.uid == me()
+            && r.nickname == get(/databases/$(database)/documents/users/$(me())).data.get('nickname', '손님')
+            && r.keywords is list
+            && r.keywords.size() >= 1 && r.keywords.size() <= 10
+            && r.keywords.hasOnly(keywords())
+            && r.text is string && r.text.size() <= 500
+            && r.createdAt == request.time
+            && r.ownerReply == null
+            && writingReviewNow(cafeId)
+            && (!exists(lockPath) || get(lockPath).data.lastReviewAt < request.time - duration.value(24, 'h'));
+        }
+      }
+
+      // ── 리뷰 24시간 잠금: 문서 ID = 내 uid ──────────────
+      match /reviewLocks/{uid} {
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if isCustomer()
+          && me() == uid
+          && request.resource.data.keys().hasOnly(['lastReviewAt'])
+          && request.resource.data.lastReviewAt == request.time
+          && (resource == null || resource.data.lastReviewAt < request.time - duration.value(24, 'h'));
+        allow delete: if false;
+      }
+
+      // ── 여유 알림 구독: 문서 ID = 내 uid ────────────────
+      match /subscribers/{uid} {
+        // 본인 것 읽기 + 사장님은 자기 카페 구독자 수 세기 (getSubscriberCount)
+        allow read: if (signedIn() && me() == uid) || isOwnerOf(cafeId);
+
+        // 구독하기 (alerts.js의 subscribeCafe — 다시 눌러도 덮어쓰기라 update도 같은 모양)
+        allow create: if isCustomer() && me() == uid && validSubscriber();
+        allow update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['createdAt', 'lastSeenAt'])
+          && request.resource.data.lastSeenAt == request.time
+          && (request.resource.data.createdAt == resource.data.get('createdAt', null)
+              || request.resource.data.createdAt == request.time);
+
+        // 구독 끊기
+        allow delete: if signedIn() && me() == uid;
+
+        function validSubscriber() {
+          return request.resource.data.keys().hasOnly(['createdAt', 'lastSeenAt'])
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.lastSeenAt == request.time;
+        }
+      }
+    }
+
+    // 위에 없는 다른 곳은 모두 막아요.
+  }
+}
