@@ -1,0 +1,23 @@
+.owner-page { padding: 20px; min-height: 100dvh; background: var(--color-background); color: var(--color-text); }
+.owner-paper, .owner-card { background: white; }
+.owner-page h1 { margin: 0; font-size: 26px; }
+.owner-page h2 { margin: 0; font-size: 18px; }
+.owner-page p { line-height: 1.5; overflow-wrap: anywhere; }
+.owner-sub, .owner-page small, .owner-card p, .owner-fields section p { color: var(--color-text-muted); }
+.owner-page small { display: block; margin-top: 5px; }
+.owner-card { min-width: 0; margin: 12px 0; padding: 18px; border: 0; border-radius: 18px; }
+.owner-row, .owner-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.owner-levels { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.owner-levels button { min-height: 70px; border: 2px solid; border-radius: 14px; font: inherit; font-weight: 700; }
+.owner-page fieldset:disabled button,.owner-page button:disabled { opacity: .55; }
+.owner-links a { display: block; padding: 12px 0; text-decoration: none; color: inherit; }
+.owner-links a+a { border-top: 1px solid var(--color-border); }
+.owner-links a::after { content: '›'; float: right; margin-top: -32px; }
+.owner-count, .owner-tags span { display: inline-block; padding: 6px 12px; border-radius: 20px; background: var(--color-primary-light); }
+.owner-fields { min-width: 0; display: grid; gap: 20px; border: 0; margin: 20px 0 0; padding: 0; }
+.owner-fields label { display: grid; gap: 6px; font-weight: bold; }
+.owner-fields input,.owner-fields textarea { width: 100%; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; font: inherit; font-weight: normal; }
+.owner-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; font-size: 14px; }
+.owner-preview-map { margin-top: 18px; height: 48vh; border-radius: 16px; overflow: hidden; }
+.owner-map-dot { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid white; border-radius: 50%; }
+.owner-page [role=alert] { color: #973d32; }

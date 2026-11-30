@@ -1,31 +1,23 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { loginAsDemo } from '../services/auth.js'
 import Button from '../components/common/Button.jsx'
 
 export default function StartPage() {
   const [loadingRole, setLoadingRole] = useState(null)
-  const navigate = useNavigate()
+
   const [loginError, setLoginError] = useState('')
+  // 이동할 화면은 App이 로그인한 사용자의 실제 역할을 확인한 뒤 결정해요.
   async function handleLogin(role) {
-  setLoginError('')
-  setLoadingRole(role)
-
-  try {
-    const { loginAsDemo } = await import('../services/auth.js')
-
-    if (typeof loginAsDemo !== 'function') {
-      setLoginError('로그인 기능을 연결하는 중이에요.')
-      return
+    setLoginError('')
+    setLoadingRole(role)
+    try {
+      await loginAsDemo(role)
+    } catch (err) {
+      setLoginError(err.message)
+    } finally {
+      setLoadingRole(null)
     }
-
-    await loginAsDemo(role)
-    navigate(role === 'owner' ? '/owner' : '/map')
-  } catch {
-    setLoginError('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.')
-  } finally {
-    setLoadingRole(null)
   }
-}
   return (
     <main
       style={{

@@ -1,154 +1,72 @@
-// 사장 홈 `/owner` — 담당: 프런트 B (Figma O1~O3)
-// 만들 내용: 여유/보통/혼잡 버튼, 좌석 +/−, 홍보 노출 스위치, 구독 손님 수, 메뉴
-// 지금은 "준비 중" 임시 화면이에요. 담당자가 이 파일을 실제 화면으로 바꿔 주세요.
-import { Link } from 'react-router-dom'
-import Button from '../../components/common/Button.jsx'
-import Switch from '../../components/common/Switch.jsx'
-import Stepper from '../../components/common/Stepper.jsx'
-import Toast from '../../components/common/Toast.jsx'
 import { useEffect, useState } from 'react'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { logout } from '../../services/auth.js'
+import { changeSeats, getSubscriberCount, setCafeStatus, setVisibility } from '../../services/owner.js'
+import { getDisplayStatus, LEVELS, STATUS_COLORS, STATUS_LABELS } from '../../services/displayStatus.js'
+import Stepper from '../../components/common/Stepper.jsx'
+import Switch from '../../components/common/Switch.jsx'
+import Button from '../../components/common/Button.jsx'
+import Toast from '../../components/common/Toast.jsx'
 
 export default function OwnerHomePage() {
-  const [status, setStatus] = useState('혼잡')
-  const [statusChanged, setStatusChanged] = useState(false)
-  const [showNotice, setShowNotice] = useState(false)
-  const [seats, setSeats] = useState(2)
-  const [promotionOn, setPromotionOn] = useState(true)
-useEffect(() => {
-  if (!showNotice) return
+  const cafe = useOutletContext()
+  const location = useLocation()
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState(location.state?.notice || '')
+  const [error, setError] = useState('')
+  const [count, setCount] = useState(null)
+  const visible = cafe.visibility !== 'paused'
+  const seats = cafe.seats?.available ?? 0
+  const total = cafe.seats?.total ?? 0
+  const status = getDisplayStatus(cafe)
+  useEffect(() => {
+    let active = true
+    getSubscriberCount(cafe.id).then(n => { if (active) setCount(n) })
+      .catch(() => { if (active) setCount(null) })
+    return () => { active = false }
+  }, [cafe.id])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
-  const timer = setTimeout(() => setShowNotice(false), 3000)
-  return () => clearTimeout(timer)
-}, [showNotice])
-  return (
-    <div className="placeholder">
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-  <h1 style={{ margin: 0, fontSize: '26px', lineHeight: 1.3 }}>내 카페 관리</h1>
-  <Button
-  variant="outline"
-  style={{ borderRadius: '999px', padding: '6px 16px', fontSize: '14px' }}
->
-  로그아웃
-</Button>
-</header>
-      <p className="meta" style={{ margin: '4px 0 20px', fontSize: '14px', color: '#716a63' }}>
-  카페 온기 · 흑석동
-</p>
-      <section style={{ backgroundColor: '#fff', borderRadius: '20px', padding: '20px' }}>
-  <h2 style={{ margin: 0, fontSize: '18px', lineHeight: 1.4 }}>
-  지금 매장 상태를 알려주세요
-</h2>
-  <p style={{ margin: '4px 0 16px', fontSize: '14px', color: '#716a63' }}>
-  여유로 바꾸면 구독 손님에게 알림이 가요
-</p>
-  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-  {[
-    { name: '여유', color: '#509b60' },
-    { name: '보통', color: '#dfa21b' },
-    { name: '혼잡', color: '#b9504b' },
-  ].map(({ name, color }) => (
-    <button
-      key={name}
-      type="button"
-      onClick={() => {
-  if (name === status) return
-  setStatus(name)
-  setStatusChanged(true)
-  setShowNotice(name === '여유')
-}}
-      aria-pressed={status === name}
-      style={{
-        backgroundColor: status === name ? color : 'white',
-        color: status === name ? 'white' : color,
-        border: `1px solid ${color}`,
-        borderRadius: '14px',
-        minHeight: '80px',
-        fontSize: '18px',
-        fontWeight: 'bold',
-      }}
-    >
-      {name}
-    </button>
-  ))}
-</div>
-<p style={{ margin: '10px 0 0', fontSize: '13px', color: '#716a63' }}>
-  마지막 업데이트 · {statusChanged ? '방금 전' : '1분 전'}
-</p>
-</section>
-
-<section style={{ backgroundColor: '#fff', borderRadius: '20px', padding: '20px', marginTop: '12px' }}>
-  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-  <div>
-   <h2 style={{ margin: 0, fontSize: '18px', lineHeight: 1.4 }}>남은 좌석</h2>
-    <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#716a63' }}>
-  손님 화면에 그대로 보여요
-</p>
-  </div>
-
-    <div>
-    <Stepper label="남은 좌석" value={seats} min={0} max={30} onChange={setSeats} />
-      
-    <p style={{ margin: '4px 0 0', textAlign: 'right', fontSize: '13px', color: '#716a63' }}>
-  / 30석
-</p>
-  </div>
-</div>
-</section>
-<section style={{ backgroundColor: '#fff', borderRadius: '20px', padding: '20px', marginTop: '12px' }}>
- <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-  <span>
-    <strong style={{ fontSize: '18px', lineHeight: 1.4 }}>지도에 홍보 노출</strong>
-    <span style={{ display: 'block', marginTop: '4px', fontSize: '14px', color: '#716a63' }}>
-      워크인 손님이 많을 땐 잠시 꺼 두세요
-    </span>
-  </span>
-  <Switch
-  label="지도에 홍보 노출"
-  checked={promotionOn}
-  onChange={setPromotionOn}
-/>
-</label>
-</section>
-      {/* 임시 이동 링크: 화면 확인용. 실제 화면을 만들 때 지워도 돼요 */}
-      <nav
-  aria-label="카페 관리 메뉴"
-  style={{
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 0,
-    backgroundColor: 'white',
-    borderRadius: '20px',
-    padding: '8px 20px',
-    marginTop: '12px',
-  }}
->
-  <Link to="/owner/edit">
-    <strong>카페 안내 수정</strong>
-    <p>대표 원두 · 머신 · 매장 특징</p>
-  </Link>
-  <Link to="/owner/reviews">
-    <strong>리뷰 관리</strong>
-    <p>리뷰 32 · 새 리뷰 2</p>
-  </Link>
-  <Link to="/owner/preview">
-    <strong>손님 화면으로 보기</strong>
-    <p>지도에 내 카페가 어떻게 보이는지</p>
-  </Link>
-</nav>
-<p style={{
-  display: 'inline-block',
-  width: 'fit-content',
-  margin: '16px 0 0',
-  padding: '6px 12px',
-  borderRadius: '999px',
-  backgroundColor: '#f1ece6',
-  color: '#543d2d',
-  fontSize: '14px',
-  fontWeight: 'bold',
-}}>
-  🔔 여유 알림 구독 손님 12명
-</p>
-<Toast message={showNotice ? '✓ 매장 상태를 ‘여유’로 바꿨어요' : ''} />
-    </div>
-  )
+  // 실제 저장이 끝난 뒤에만 성공 문구를 표시해요.
+  async function update(action, message) {
+    if (busy) return
+    setBusy(true)
+    setNotice('')
+    setError('')
+    try { await action(); setNotice(message) }
+    catch (err) { setError(err.message || '저장하지 못했어요. 다시 시도해 주세요.') }
+    finally { setBusy(false) }
+  }
+  return <main className="owner-page">
+    <header className="owner-row"><h1>내 카페 관리</h1><Button variant="outline" disabled={busy} onClick={() => update(logout, '')}>로그아웃</Button></header>
+    <p className="owner-sub">{cafe.name} · {cafe.address}</p>
+    {error && <p role="alert">{error}</p>}
+    <fieldset className="owner-card" disabled={busy || !visible}>
+      <h2>지금 매장 상태를 알려주세요</h2>
+      <p>{visible ? '여유로 바꾸면 구독 손님에게 알림이 표시돼요.' : '홍보가 중단됐어요. 아래 스위치를 켜면 다시 표시돼요.'}</p>
+      <div className="owner-levels">{LEVELS.map(level => {
+        const selected = cafe.status?.level === level
+        return <button key={level} aria-pressed={selected}
+          style={{borderColor: STATUS_COLORS[level], color: selected ? 'white' : STATUS_COLORS[level], background: selected ? STATUS_COLORS[level] : 'white'}}
+          onClick={() => !selected && update(() => setCafeStatus(cafe.id, level), '매장 상태를 ‘' + STATUS_LABELS[level] + '’로 바꿨어요.')}>{STATUS_LABELS[level]}</button>
+      })}</div>
+      <small>{status.updatedText}</small>
+    </fieldset>
+    <fieldset className="owner-card owner-row" disabled={busy}><div><h2>남은 좌석</h2><p>손님 화면에 그대로 보여요</p></div>
+      <div><Stepper label="남은 좌석" value={seats} min={0} max={total} onChange={next => update(() => changeSeats(cafe.id, next - seats), '')} /><small>/ {total}석</small></div>
+    </fieldset>
+    <fieldset className="owner-card" disabled={busy}><label className="owner-row"><span><strong>지도에 홍보 노출</strong><small>워크인 손님이 많을 땐 잠시 꺼 두세요</small></span>
+      <Switch label="지도에 홍보 노출" checked={visible} onChange={next => update(() => setVisibility(cafe.id, next), next ? '홍보를 시작했어요.' : '홍보를 중단했어요.')} /></label></fieldset>
+    <nav className="owner-card owner-links">{[
+      ['/owner/edit','카페 안내 수정','대표 원두 · 머신 · 매장 특징'],
+      ['/owner/reviews','리뷰 관리','손님 리뷰 확인 · 답글 작성'],
+      ['/owner/preview','손님 화면으로 보기','지도에서 내 카페 확인'],
+    ].map(([to,title,detail]) => <Link key={to} to={to}><strong>{title}</strong><small>{detail}</small></Link>)}</nav>
+    <p className="owner-count">🔔 여유 알림 구독 손님 {count === null ? '· 확인 중 또는 집계 불가' : count + '명'}</p>
+    <Toast message={notice} />
+  </main>
 }
