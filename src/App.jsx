@@ -1,8 +1,8 @@
-// 화면 이동(라우터) — 담당: 프런트 B
-// 주소별로 어떤 화면을 보여줄지 정하는 곳이에요.
-// TODO(프런트 B): useAuth()의 role을 보고 로그인 안 했으면 /, 고객이 /owner에 오면 /map, 사장이 /에 오면 /owner로 보내기
-import { Routes, Route, Navigate } from 'react-router-dom'
-
+// 앱 화면 이동 `/` — 담당: 프런트 B
+// 로그인 상태와 역할을 확인하고 들어갈 수 있는 화면을 결정해요.
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { useAuth } from './services/auth.js'
+import { useCafe } from './services/cafes.js'
 import StartPage from './pages/StartPage.jsx'
 import MapPage from './pages/customer/MapPage.jsx'
 import CafeDetailPage from './pages/customer/CafeDetailPage.jsx'
@@ -12,31 +12,49 @@ import OwnerEditPage from './pages/owner/OwnerEditPage.jsx'
 import OwnerReviewsPage from './pages/owner/OwnerReviewsPage.jsx'
 import OwnerPreviewPage from './pages/owner/OwnerPreviewPage.jsx'
 import DevMapTest from './pages/DevMapTest.jsx'
+import DevComponents from './pages/DevComponents.jsx'
+import './pages/owner/owner.css'
+
+// 사장 계정의 카페 문서 하나만 지켜보고, 하위 화면에 같은 최신 정보를 전달해요.
+function OwnerLayout({ cafeId }) {
+  const { cafe, loading, error } = useCafe(cafeId)
+  if (error) return <p role="alert">카페 정보를 읽지 못했어요. 연결 상태를 확인하고 새로고침해 주세요.</p>
+  if (loading) return <p role="status">카페 정보를 불러오는 중…</p>
+  if (!cafe) return <p role="alert">계정에 연결된 카페 정보를 찾지 못했어요.</p>
+  return <Outlet context={cafe} />
+}
 
 export default function App() {
+  const { role, loading, ownedCafeId } = useAuth()
+  // 비로그인은 시작(/), 손님은 지도(/map), 사장님은 관리 화면(/owner)으로 보내요.
+  const home = role === 'owner' ? '/owner' : '/map'
+  const fallback = <Navigate to={role ? home : '/'} replace />
+
   return (
-    // app-shell: 모든 화면을 폰 폭(최대 430px)으로 가운데에 보여주는 틀 (index.css)
     <div className="app-shell">
       <Routes>
-        {/* 시작 */}
-        <Route path="/" element={<StartPage />} />
-
-        {/* 고객 화면 (프런트 A) */}
-        <Route path="/map" element={<MapPage />} />
-        <Route path="/cafe/:id" element={<CafeDetailPage />} />
-        <Route path="/cafe/:id/review" element={<ReviewWritePage />} />
-
-        {/* 사장 화면 (프런트 B) */}
-        <Route path="/owner" element={<OwnerHomePage />} />
-        <Route path="/owner/edit" element={<OwnerEditPage />} />
-        <Route path="/owner/reviews" element={<OwnerReviewsPage />} />
-        <Route path="/owner/preview" element={<OwnerPreviewPage />} />
-
-        {/* 개발용 테스트 (공통): 카카오 키·도메인 설정 확인 */}
+        <Route path="/dev/components" element={<DevComponents />} />
         <Route path="/dev/map" element={<DevMapTest />} />
+        <Route element={loading ? <p role="status">계정 확인 중…</p> : <Outlet />}>
+          <Route path="/" element={role ? <Navigate to={home} replace /> : <StartPage />} />
 
-        {/* 없는 주소로 들어오면 시작 화면으로 */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+          <Route element={role === 'customer' ? <Outlet /> : fallback}>
+            <Route path="/map" element={<MapPage />} />
+            <Route path="/cafe/:id" element={<CafeDetailPage />} />
+            <Route path="/cafe/:id/review" element={<ReviewWritePage />} />
+          </Route>
+
+          <Route
+            path="/owner"
+            element={role === 'owner' ? <OwnerLayout cafeId={ownedCafeId} /> : fallback}
+          >
+            <Route index element={<OwnerHomePage />} />
+            <Route path="edit" element={<OwnerEditPage />} />
+            <Route path="reviews" element={<OwnerReviewsPage />} />
+            <Route path="preview" element={<OwnerPreviewPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
       </Routes>
     </div>
   )

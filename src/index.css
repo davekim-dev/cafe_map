@@ -2,6 +2,7 @@
   전체 기본 스타일 + 폰 폭 레이아웃 — 담당: 공통
   색·글꼴 같은 디자인 값(테마)과 공통 부품 스타일은 프런트 B가 src/styles/theme.css에 만들 예정이에요.
 */
+@import './styles/theme.css';
 
 *,
 *::before,
@@ -81,4 +82,11 @@ body {
   color: #5b3a29;
   font-size: 13px;
   text-decoration: none;
+}
+
+
+body {
+  font-family: var(--font-family);
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
