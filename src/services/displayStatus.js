@@ -39,6 +39,59 @@ export const STATUS_LABELS = {
   unknown: '정보 없음',
 }
 
+// ── 남은 좌석 ↔ 혼잡도 연동 (팀 결정) ─────────────────────────
+//   찬 좌석 = 전체 좌석 - 남은 좌석
+//   찬 좌석이 절반 미만 → 여유 / 절반 이상 → 보통 / 3/4 이상 → 혼잡
+//   예) 25석: 남은 좌석 13~25 여유 · 7~12 보통 · 0~6 혼잡
+//   owner.js가 좌석을 바꾸면 상태를, 상태를 바꾸면 좌석을 이 규칙으로 맞춰요.
+
+/** 이만큼 차면 보통 / 혼잡 (찬 좌석 수, 소수점은 올림) */
+function occupiedThresholds(total) {
+  return { normal: Math.ceil(total / 2), busy: Math.ceil((total * 3) / 4) }
+}
+
+/**
+ * 남은 좌석으로 혼잡도 계산. 예) levelFromSeats(6, 25) → 'busy'
+ * @param {number} available 남은 좌석
+ * @param {number} total 전체 좌석
+ * @returns {'free'|'normal'|'busy'|null} 전체 좌석이 없으면 null
+ */
+export function levelFromSeats(available, total) {
+  if (!Number.isFinite(total) || total < 1) return null
+  const occupied = total - available
+  const at = occupiedThresholds(total)
+  if (occupied >= at.busy) return 'busy'
+  if (occupied >= at.normal) return 'normal'
+  return 'free'
+}
+
+/**
+ * 그 혼잡도일 때 남은 좌석이 될 수 있는 범위. 예) seatRangeForLevel('normal', 25) → { min: 7, max: 12 }
+ * 좌석이 너무 적어 그 단계가 없으면 null (예: 1석짜리 카페의 '보통')
+ */
+export function seatRangeForLevel(level, total) {
+  if (!Number.isFinite(total) || total < 1) return null
+  const at = occupiedThresholds(total)
+  const ranges = {
+    free: { min: total - at.normal + 1, max: total },
+    normal: { min: total - at.busy + 1, max: total - at.normal },
+    busy: { min: 0, max: total - at.busy },
+  }
+  const range = ranges[level]
+  return range && range.min <= range.max ? range : null
+}
+
+/**
+ * 사장님이 상태 버튼을 눌렀을 때 맞출 남은 좌석.
+ * 지금 좌석이 이미 그 범위 안이면 그대로, 밖이면 범위에서 가장 가까운 숫자.
+ * 예) 25석: 여유 20석에서 'normal' → 12, 'busy' → 6 / 혼잡 3석에서 'free' → 13
+ */
+export function seatsForLevel(level, available, total) {
+  const range = seatRangeForLevel(level, total)
+  if (!range) return available // 좌석 정보가 없거나 그 단계가 없으면 그대로
+  return Math.min(range.max, Math.max(range.min, available))
+}
+
 /** 경과 시간 단계 (분, 글자). 큰 것부터 보고 처음 걸리는 단계를 써요. */
 export const AGE_STEPS = [
   [180, '3시간'],

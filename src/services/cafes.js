@@ -11,7 +11,11 @@
 //   const stop = watchCafes((cafes) => console.log(cafes.length))
 //   stop() // 그만 받기
 //
-//   // 3) 카페 하나
+//   // 3) 카페 하나만 실시간 (사장 화면처럼 내 카페 하나만 필요할 때 — 읽기 1번이면 돼요)
+//   import { useCafe } from '../../services/cafes.js'
+//   const { cafe, loading, error } = useCafe('demo_ongi')   // 없는 카페면 cafe = null
+//
+//   // 4) 카페 하나 한 번만 읽기
 //   import { getCafe } from '../../services/cafes.js'
 //   const cafe = await getCafe('demo_ongi')   // 없으면 null
 //
@@ -138,4 +142,48 @@ export async function getCafe(id) {
   if (cached) return cached
   const snap = await getDoc(doc(db, 'cafes', id))
   return snap.exists() ? toCafe(snap) : null
+}
+
+// ── 카페 하나만 실시간 ─────────────────────────────────────
+
+/**
+ * 카페 하나를 실시간으로 받아요. 바뀔 때마다 callback(카페 또는 null)이 불려요.
+ * 전체 목록(watchCafes)과 달리 문서 1개만 읽어서 읽기 비용이 1번이에요.
+ * @param {string} id 카페 문서 ID
+ * @param {(cafe: object|null) => void} callback 없는 카페면 null
+ * @param {(error: Error) => void} [onError]
+ * @returns {() => void} 구독 해제 함수 (화면이 사라질 때 꼭 부르기)
+ */
+export function watchCafe(id, callback, onError) {
+  return onSnapshot(
+    doc(db, 'cafes', id),
+    (snap) => callback(snap.exists() ? toCafe(snap) : null),
+    (err) => {
+      console.error('[cafes.js] 카페 정보를 못 받았어요:', err)
+      onError?.(err)
+    },
+  )
+}
+
+/**
+ * React 훅: 카페 하나 실시간 (사장 화면용)
+ * @param {string} cafeId
+ * @returns {{ cafe: object|null, loading: boolean, error: Error|null }} 없는 카페면 cafe = null
+ */
+export function useCafe(cafeId) {
+  // 받은 결과를 "어느 카페 것인지"와 함께 저장해요. 카페 ID가 바뀌면 다시 "불러오는 중"으로 봐요.
+  const [result, setResult] = useState({ id: null, cafe: null, error: null })
+
+  useEffect(() => {
+    if (!cafeId) return undefined
+    return watchCafe(
+      cafeId,
+      (cafe) => setResult({ id: cafeId, cafe, error: null }),
+      (error) => setResult({ id: cafeId, cafe: null, error }),
+    )
+  }, [cafeId])
+
+  if (!cafeId) return { cafe: null, loading: false, error: null } // 카페 ID 없음 (예: 로그인 확인 전)
+  if (result.id !== cafeId) return { cafe: null, loading: true, error: null }
+  return { cafe: result.cafe, loading: false, error: result.error }
 }

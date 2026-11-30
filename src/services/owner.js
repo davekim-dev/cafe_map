@@ -1,4 +1,4 @@
-// 사장 기능 — 담당: 백엔드 계정
+// 사장 기능 — 담당: 백엔드 계정 (좌석↔상태 연동은 PM·공통이 추가)
 // 화면(pages·components)은 Firestore를 직접 부르지 말고 이 파일의 함수만 써요.
 //
 // ─ 쓰는 법 (사장 화면에서) ─────────────────────────────────
@@ -6,8 +6,8 @@
 //            getSubscriberCount, replyToReview } from '../../services/owner.js'
 //   const { ownedCafeId } = useAuth()          // 내 카페 ID (예: 'demo_ongi')
 //
-//   await setCafeStatus(ownedCafeId, 'free')    // 'free' 여유 | 'normal' 보통 | 'busy' 혼잡
-//   await changeSeats(ownedCafeId, +1)          // 남은 좌석 +1 (빼려면 -1)
+//   await setCafeStatus(ownedCafeId, 'free')    // 'free' 여유 | 'normal' 보통 | 'busy' 혼잡 (좌석도 범위에 맞춰짐)
+//   await changeSeats(ownedCafeId, +1)          // 남은 좌석 +1 (빼려면 -1, 단계가 바뀌면 상태도 바뀜)
 //   await updateCafeIntro(ownedCafeId, { beans, machine, description, hours, totalSeats })
 //   await setVisibility(ownedCafeId, false)     // 홍보 노출 끄기 (켜려면 true)
 //   const n = await getSubscriberCount(ownedCafeId)
@@ -24,7 +24,7 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase.js'
-import { LEVELS } from './displayStatus.js'
+import { LEVELS, levelFromSeats, seatsForLevel } from './displayStatus.js'
 
 // ── 공통 도우미 ───────────────────────────────────────────
 
@@ -65,8 +65,11 @@ const INTRO_LIMITS = {
 
 /**
  * 혼잡도를 바꿔요. 바꾼 시각도 같이 저장돼서 "방금 업데이트한 평가입니다"가 떠요.
+ * 남은 좌석이 그 상태 범위 밖이면 범위에서 가장 가까운 숫자로 같이 맞춰요. (displayStatus.js의 seatsForLevel)
+ *   예) 25석: 여유 20석에서 '보통' → 남은 좌석 12석
  * @param {string} cafeId
  * @param {'free'|'normal'|'busy'} level
+ * @returns {Promise<number|null>} 바뀐 뒤 남은 좌석 수 (좌석 정보가 없으면 null)
  */
 export async function setCafeStatus(cafeId, level) {
   checkReady(cafeId)
@@ -74,8 +77,26 @@ export async function setCafeStatus(cafeId, level) {
     throw new Error('상태는 여유·보통·혼잡 중에서만 고를 수 있어요.')
   }
   try {
-    await updateDoc(cafeRef(cafeId), {
-      status: { level, updatedAt: serverTimestamp() },
+    // 상태와 좌석을 한 번에 저장해요. (하나만 저장되고 하나는 실패하는 일이 없게)
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(cafeRef(cafeId))
+      if (!snap.exists()) throw new Error('카페 정보를 찾을 수 없어요.')
+
+      const seats = snap.data().seats ?? {}
+      const changes = { status: { level, updatedAt: serverTimestamp() } }
+      let available = seats.available ?? null
+
+      if (Number.isInteger(seats.total) && Number.isInteger(available)) {
+        const next = seatsForLevel(level, available, seats.total)
+        if (next !== available) {
+          changes['seats.available'] = next
+          changes['seats.updatedAt'] = serverTimestamp()
+          available = next
+        }
+      }
+
+      tx.update(cafeRef(cafeId), changes)
+      return available
     })
   } catch (error) {
     throw toKoreanError(error, '상태 변경')
@@ -84,6 +105,9 @@ export async function setCafeStatus(cafeId, level) {
 
 /**
  * 남은 좌석을 늘리거나 줄여요. 0보다 작거나 전체 좌석보다 커지지 않아요.
+ * 좌석 때문에 혼잡도 단계가 바뀌면 상태도 같이 바꿔요. (displayStatus.js의 levelFromSeats)
+ *   예) 25석: 13 → 12석이면 '보통', 7 → 6석이면 '혼잡'
+ *   단계가 그대로면 상태(와 "n분 지난 평가" 시각)는 건드리지 않아요.
  * @param {string} cafeId
  * @param {number} delta +1 또는 -1
  * @returns {Promise<number>} 바뀐 뒤 남은 좌석 수
@@ -100,7 +124,8 @@ export async function changeSeats(cafeId, delta) {
       const snap = await tx.get(cafeRef(cafeId))
       if (!snap.exists()) throw new Error('카페 정보를 찾을 수 없어요.')
 
-      const seats = snap.data().seats ?? {}
+      const data = snap.data()
+      const seats = data.seats ?? {}
       const total = seats.total ?? 0
       const next = (seats.available ?? 0) + delta
 
@@ -110,6 +135,7 @@ export async function changeSeats(cafeId, delta) {
       tx.update(cafeRef(cafeId), {
         'seats.available': next,
         'seats.updatedAt': serverTimestamp(),
+        ...statusChangeFor(data.status?.level, next, total),
       })
       return next
     })
@@ -118,9 +144,17 @@ export async function changeSeats(cafeId, delta) {
   }
 }
 
+/** 좌석으로 계산한 단계가 지금 상태와 다를 때만 status 저장 내용을 만들어요. */
+function statusChangeFor(currentLevel, available, total) {
+  const level = levelFromSeats(available, total)
+  if (!level || level === currentLevel) return {}
+  return { status: { level, updatedAt: serverTimestamp() } }
+}
+
 /**
  * 카페 안내를 고쳐요. 바꿀 항목만 넣으면 돼요. (안 넣은 항목은 그대로)
  * 전체 좌석을 줄였는데 남은 좌석이 더 많으면, 남은 좌석을 전체 좌석에 맞춰요.
+ * 전체 좌석이 바뀌어 혼잡도 단계가 달라지면 상태도 같이 바꿔요.
  * @param {string} cafeId
  * @param {{ beans?: string, machine?: string, description?: string, hours?: string, totalSeats?: number }} intro
  */
@@ -149,17 +183,19 @@ export async function updateCafeIntro(cafeId, { beans, machine, description, hou
       return
     }
 
-    // 전체 좌석이 바뀌면 남은 좌석과 맞춰야 해서 트랜잭션으로 처리해요.
+    // 전체 좌석이 바뀌면 남은 좌석·상태와 맞춰야 해서 트랜잭션으로 처리해요.
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(cafeRef(cafeId))
       if (!snap.exists()) throw new Error('카페 정보를 찾을 수 없어요.')
 
-      const available = snap.data().seats?.available ?? 0
+      const data = snap.data()
+      const available = Math.min(data.seats?.available ?? 0, totalSeats)
       tx.update(cafeRef(cafeId), {
         ...changes,
         'seats.total': totalSeats,
-        'seats.available': Math.min(available, totalSeats),
+        'seats.available': available,
         'seats.updatedAt': serverTimestamp(),
+        ...statusChangeFor(data.status?.level, available, totalSeats),
       })
     })
   } catch (error) {
