@@ -5,6 +5,7 @@ import { useAuth } from './services/auth.js'
 import { useCafe } from './services/cafes.js'
 import StartPage from './pages/StartPage.jsx'
 import MapPage from './pages/customer/MapPage.jsx'
+import CustomerLayout from './components/customer/CustomerLayout.jsx'
 import CafeDetailPage from './pages/customer/CafeDetailPage.jsx'
 import ReviewWritePage from './pages/customer/ReviewWritePage.jsx'
 import OwnerHomePage from './pages/owner/OwnerHomePage.jsx'
@@ -38,7 +39,7 @@ export default function App() {
         <Route element={loading ? <p role="status">계정 확인 중…</p> : <Outlet />}>
           <Route path="/" element={role ? <Navigate to={home} replace /> : <StartPage />} />
 
-          <Route element={role === 'customer' ? <Outlet /> : fallback}>
+          <Route element={role === 'customer' ? <CustomerLayout /> : fallback}>
             <Route path="/map" element={<MapPage />} />
             <Route path="/cafe/:id" element={<CafeDetailPage />} />
             <Route path="/cafe/:id/review" element={<ReviewWritePage />} />
