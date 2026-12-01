@@ -5,7 +5,7 @@
 - 페르소나: 중앙대 반경 2km 안에서 생활하며 카페 문화를 즐기는 젊은 층(카공족, 친구·연인, 혼카족, 취준생, 디지털 노마드, 대학생). 페르소나만 2km이고 카페 데이터는 1.5km다.
 - 기술: React + Vite 모바일 퍼스트 웹앱(PWA), Firebase(Auth, Firestore, Hosting), 카카오맵 JavaScript SDK. 별도 서버 없음.
 - 계정: 회원가입 없음. 데모 계정 2개를 시작 화면 버튼으로 바로 로그인. 사장 `mock_owner@demo.com`(비밀번호 `.env`의 `VITE_DEMO_OWNER_PASSWORD`), 고객 `mock_customer@demo.com`(`VITE_DEMO_CUSTOMER_PASSWORD`). 계정·users 문서는 `scripts/reset_demo.py`가 만든다.
-- 데모 카페: "카페 온기" = `cafes/demo_ongi` (가상 카페, 중앙대 310관 8층, isPartner=true, mock_owner 소유). 시연 전 `reset_demo.py`로 혼잡·좌석 2/30·샘플 리뷰 3개 상태로 초기화.
+- 데모 카페: "카페 온기" = `cafes/demo_ongi` (가상 카페, 중앙대 310관 8층, isPartner=true, mock_owner 소유, 매장 사진 `photoUrl: "/cafe-ongi.jpg"` = `public/cafe-ongi.jpg`). 시연 전 `reset_demo.py`로 혼잡·좌석 2/30·샘플 리뷰 3개 상태로 초기화.
 - 혼잡도: **사장님만 설정**(고객 혼잡도 평가 없음, `crowdVotes`·`votes.js` 없음). 시간이 지나도 혼잡도를 지우지 않고 "n분(m시간) 지난 평가입니다"를 붙인다: 15분 미만 "방금 업데이트한 평가입니다" → 15분 → 30분 → 1시간 → 2시간 → 3시간, 3시간 초과도 "3시간 지난 평가입니다". 규칙은 `src/services/displayStatus.js`의 `getDisplayStatus()` 하나로만 계산한다.
 - 좌석↔혼잡도 연동: 찬 좌석(전체-남은)이 절반 이상이면 보통, 3/4 이상이면 혼잡, 그 미만은 여유(25석: 남은 13~25 여유 · 7~12 보통 · 0~6 혼잡). 좌석을 바꿔 단계가 달라지면 상태가 자동으로 바뀌고, 상태 버튼을 누르면 남은 좌석이 그 범위에서 가장 가까운 값으로 맞춰진다. 계산은 `displayStatus.js`의 `levelFromSeats`·`seatsForLevel`, 저장은 `owner.js`의 `setCafeStatus`·`changeSeats`가 한 번에 한다. 화면에서 따로 계산하지 않는다.
 - 사장 화면처럼 카페 하나만 필요하면 `useCafes()`(전체 약 220곳 읽기) 대신 `useCafe(cafeId)`(1곳만 읽기)를 쓴다.
@@ -13,7 +13,7 @@
 - 지도 마커: 미가입 카페는 작은 회색 원, 가입 카페(지금은 카페 온기 하나)는 혼잡도 색 동그라미 안에 ☕(커피잔) 이모지. 다른 이모지는 쓰지 않는다.
 - 리뷰: 로그인한 고객은 같은 카페에 24시간에 리뷰 1개만(`reviewLocks`).
 - 알림: 푸시 없음. 구독한 카페가 "여유"가 되면 고객 화면 안에 배너를 띄우고, 닫아 둔 사이 바뀐 건 다음 접속 때 "못 본 알림"으로 보여준다.
-- Firestore 컬렉션: users{role, nickname, ownedCafeId}, cafes{name, lat, lng, address, category, kakaoPlaceId, hours, ownerUid, isPartner, intro{beans, machine, description}, status{level, updatedAt}, seats{available, total, updatedAt}, visibility, keywordCounts, premium}, cafes/{id}/reviews, reviewLocks, subscribers{createdAt, lastSeenAt}
+- Firestore 컬렉션: users{role, nickname, ownedCafeId}, cafes{name, lat, lng, address, category, kakaoPlaceId, hours, ownerUid, isPartner, intro{beans, machine, description}, status{level, updatedAt}, seats{available, total, updatedAt}, visibility, keywordCounts, premium, photoUrl}, cafes/{id}/reviews, reviewLocks, subscribers{createdAt, lastSeenAt}
 - 폴더: 화면은 src/pages·src/components, 데이터 함수는 src/services. 화면은 Firestore를 직접 부르지 말고 services 함수만 쓴다.
 - 카페 데이터: Firestore `cafes`에 공공데이터 카페 218곳(중앙대 반경 1.5km, 문서 ID `sbiz_...`, 모두 isPartner=false). 지도를 열 때마다 카페 수만큼 읽기가 쓰이므로(무료 하루 5만 회) 불필요한 중복 구독·반복 조회를 만들지 않는다.
 - 배포: Firebase Hosting **https://cafe-map-ffd8d.web.app** (QR: `docs/qr.png`). main 기준으로 PM만 `npm run build` → `firebase deploy --only hosting`. 팀원·AI는 배포 명령을 실행하지 않는다. 카카오 JS SDK 도메인에는 `http://localhost:5173`, `https://cafe-map-ffd8d.web.app`, `https://cafe-map-ffd8d.firebaseapp.com`만 등록되어 있다.
