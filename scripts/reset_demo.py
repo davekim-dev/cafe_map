@@ -168,6 +168,8 @@ def main():
             "visibility": "visible",
             "keywordCounts": keyword_counts,
             "premium": False,
+            # 매장 사진: public/cafe-ongi.jpg (파일은 프런트 A가 추가). 배포 주소 기준 경로
+            "photoUrl": "/cafe-ongi.jpg",
             "source": "demo",
         }
     )
