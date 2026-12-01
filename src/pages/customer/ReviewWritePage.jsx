@@ -1,12 +1,12 @@
 // 고객 리뷰 작성 화면(C4) — 담당: 프런트 A
 // 손님이 키워드와 후기를 작성하고 실제 리뷰를 등록해요.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import BackHeader from '../../components/common/BackHeader.jsx'
 import Chip from '../../components/common/Chip.jsx'
 import Button from '../../components/common/Button.jsx'
-import Toast from '../../components/common/Toast.jsx'
+import { withParticle } from '../../components/customer/particle.js'
 import { KEYWORD_GROUPS } from '../../constants/keywords.js'
 import { useCafe } from '../../services/cafes.js'
 import { postReview } from '../../services/reviews.js'
@@ -23,16 +23,6 @@ export default function ReviewWritePage() {
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [submitError, setSubmitError] = useState('')
-    // 오류 안내 메시지를 5초 후 자동으로 닫아요.
-  useEffect(() => {
-    if (!submitError) return
-
-    const timer = setTimeout(() => {
-      setSubmitError('')
-    }, 5000)
-
-    return () => clearTimeout(timer)
-  }, [submitError])
 
   // 키워드를 다시 누르면 선택이 해제돼요.
   function toggleKeyword(keyword) {
@@ -71,7 +61,13 @@ export default function ReviewWritePage() {
       )
 
       // 등록에 성공하면 상세 화면으로 돌아가요.
-      navigate(`/cafe/${id}`, { replace: true })
+          // 등록에 성공하면 감사 메시지와 함께 상세 화면으로 돌아가요.
+    navigate(`/cafe/${id}`, {
+      replace: true,
+      state: {
+        notice: '리뷰를 등록했어요. 감사합니다!',
+      },
+    })
     } catch (err) {
       // 24시간 제한 등의 오류를 화면에 표시해요.
       setSubmitError(
@@ -93,7 +89,7 @@ export default function ReviewWritePage() {
         display: 'flex',
         flexDirection: 'column',
         background: '#FFFFFF',
-        color: '#1F1A17',
+        color: 'var(--color-text)',
       }}
     >
       {/* 상단 제목과 뒤로가기 버튼 */}
@@ -140,12 +136,12 @@ export default function ReviewWritePage() {
                 margin: '0 0 8px',
               }}
             >
-              {cafe.name}는 어땠나요?
+              {withParticle(cafe.name, '은/는')} 어땠나요?
             </h2>
 
             <p
               style={{
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 fontSize: '13px',
                 margin: 0,
               }}
@@ -168,7 +164,7 @@ export default function ReviewWritePage() {
                 <h3
                   style={{
                     fontSize: '13px',
-                    color: '#6E655E',
+                    color: 'var(--color-text-muted)',
                     margin: '0 0 10px',
                   }}
                 >
@@ -202,7 +198,7 @@ export default function ReviewWritePage() {
 
             <div
               style={{
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 fontSize: '12px',
               }}
             >
@@ -229,7 +225,7 @@ export default function ReviewWritePage() {
                 border: 'none',
                 borderRadius: '14px',
                 background: '#F4F1ED',
-                color: '#1F1A17',
+                color: 'var(--color-text)',
                 fontSize: '14px',
                 fontFamily: 'inherit',
                 lineHeight: 1.7,
@@ -242,7 +238,7 @@ export default function ReviewWritePage() {
               style={{
                 textAlign: 'right',
                 fontSize: '12px',
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 marginTop: '6px',
               }}
             >
@@ -252,7 +248,7 @@ export default function ReviewWritePage() {
             <p
               style={{
                 fontSize: '12px',
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 lineHeight: 1.7,
               }}
             >
@@ -263,20 +259,30 @@ export default function ReviewWritePage() {
             </p>
           </section>
 
-                   {/* 공통 오류 안내 메시지 */}
-          <Toast message={submitError} />
-    
-
           {/* 화면 아래쪽 리뷰 등록 버튼 */}
           <div style={{ marginTop: 'auto' }}>
-            <Button
+                        {/* 등록 버튼을 가리지 않도록 오류를 위에 표시해요. */}
+            {submitError && (
+              <p
+                role="alert"
+                style={{
+                  color: '#D64545',
+                  fontSize: '13px',
+                  textAlign: 'center',
+                  lineHeight: 1.6,
+                  margin: '0 0 12px',
+                }}
+              >
+                {submitError}
+              </p>
+            )}<Button
               type="submit"
               disabled={!canSubmit}
               style={{
                 width: '100%',
                 minHeight: '48px',
                 backgroundColor: canSubmit
-                  ? '#5B3A29'
+                  ? 'var(--color-primary)'
                   : '#D8D0C8',
                 border: 'none',
                 color: '#FFFFFF',

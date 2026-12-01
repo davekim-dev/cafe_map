@@ -4,12 +4,12 @@
 import { useState, useMemo } from 'react'
 import MapView from '../../components/customer/MapView.jsx'
 import CafeSheet from '../../components/customer/CafeSheet.jsx'
-import AlertBanner from '../../components/customer/AlertBanner.jsx'
+
 import Chip from '../../components/common/Chip.jsx'
 import { useCafes } from '../../services/cafes.js'
 import { logout } from '../../services/auth.js'
-import { useFreeAlerts } from '../../services/alerts.js'
-import { STATUS_COLORS } from '../../services/displayStatus.js'
+
+import { STATUS_COLORS, getDisplayStatus } from '../../services/displayStatus.js'
 import {
   KEYWORD_GROUPS,
   hasKeyword,
@@ -24,9 +24,10 @@ export default function MapPage() {
   const [logoutError, setLogoutError] = useState('')
   const [openGroup, setOpenGroup] = useState(null)
   const [selectedKeywords, setSelectedKeywords] = useState([])
-     // 실제 카페 상태와 구독 정보를 확인해 알림을 받아요.
-  const { alerts, dismiss } = useFreeAlerts(cafes) 
-    // 손님이 선택한 카페를 기억해요.
+  // 지금 여유 필터의 선택 상태를 기억해요.
+  const [onlyFree, setOnlyFree] = useState(false)
+
+  // 손님이 선택한 카페를 기억해요.
   const [selectedCafeId, setSelectedCafeId] = useState(null)
 
   // 선택한 카페의 최신 정보를 찾아요.
@@ -55,9 +56,15 @@ export default function MapPage() {
         (keyword) => hasKeyword(cafe, keyword),
       )
 
-      return matchesSearch && matchesKeywords
+      // 여유 상태인 가입 카페만 골라요.
+      const matchesFree = !onlyFree || (
+        cafe.isPartner === true &&
+        getDisplayStatus(cafe).key === 'free'
+      )
+
+      return matchesSearch && matchesKeywords && matchesFree
     })
-  }, [cafes, search, selectedKeywords])
+  }, [cafes, search, selectedKeywords, onlyFree])
 
   // 현재 펼쳐진 필터 분류를 찾아요.
   const activeGroup = KEYWORD_GROUPS.find(
@@ -65,7 +72,7 @@ export default function MapPage() {
   )
 
   const hasFilters =
-    selectedKeywords.length > 0 || search.trim() !== ''
+    onlyFree || selectedKeywords.length > 0 || search.trim() !== ''
 
   // 5. MY 버튼을 누르면 시작 화면으로 돌아가요.
   async function handleMy() {
@@ -89,11 +96,11 @@ export default function MapPage() {
         position: 'relative',
         width: '100%',
         height: '100dvh',
-        background: '#F6F3EF',
+        background: 'var(--color-background)',
       }}
     >
       {/* 검색과 필터를 적용한 실제 카카오 지도 */}
-            <MapView
+      <MapView
         cafes={visibleCafes}
         onSelectCafe={setSelectedCafeId}
       />
@@ -116,11 +123,7 @@ export default function MapPage() {
           zIndex: 30,
         }}
       >
-                     {/* 실제 여유 알림 배너 */}
-        <AlertBanner
-          alerts={alerts}
-          dismiss={dismiss}
-        />   
+
         {/* 검색창과 MY 버튼 */}
         <div
           style={{
@@ -149,7 +152,7 @@ export default function MapPage() {
               height="18"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#6E655E"
+              stroke="var(--color-text-muted)"
               strokeWidth="2"
               aria-hidden="true"
               style={{ flexShrink: 0 }}
@@ -170,7 +173,7 @@ export default function MapPage() {
                 border: 'none',
                 background: 'transparent',
                 fontSize: '14px',
-                color: '#1F1A17',
+                color: 'var(--color-text)',
                 fontFamily: 'inherit',
               }}
             />
@@ -186,7 +189,7 @@ export default function MapPage() {
               border: 'none',
               borderRadius: '14px',
               background: '#FFFFFF',
-              color: '#5B3A29',
+              color: 'var(--color-primary)',
               fontSize: '13px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -207,6 +210,14 @@ export default function MapPage() {
             fontSize: '12px',
           }}
         >
+          {/* 지금 여유 상태인 카페만 보여주는 필터 */}
+          <Chip
+            selected={onlyFree}
+            onClick={() => setOnlyFree((previous) => !previous)}
+          >
+            지금 여유
+          </Chip>
+
           {KEYWORD_GROUPS.map((group) => {
             const isSelected =
               openGroup === group.id ||
@@ -263,7 +274,7 @@ export default function MapPage() {
         )}
 
         {/* 현재 선택된 키워드와 초기화 버튼 */}
-        {selectedKeywords.length > 0 && (
+        {(onlyFree || selectedKeywords.length > 0) && (
           <div
             style={{
               display: 'flex',
@@ -291,12 +302,13 @@ export default function MapPage() {
               type="button"
               onClick={() => {
                 setSelectedKeywords([])
+                setOnlyFree(false)
                 setOpenGroup(null)
               }}
               style={{
                 border: 'none',
                 background: 'transparent',
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 cursor: 'pointer',
                 fontSize: '12px',
               }}
@@ -315,7 +327,7 @@ export default function MapPage() {
               padding: '8px 12px',
               borderRadius: '12px',
               background: '#FFFFFF',
-              color: '#6E655E',
+              color: 'var(--color-text-muted)',
               fontSize: '12px',
             }}
           >
@@ -345,7 +357,7 @@ export default function MapPage() {
           style={{
             fontSize: '12px',
             fontWeight: 700,
-            color: '#1F1A17',
+            color: 'var(--color-text)',
             marginBottom: '8px',
           }}
         >
@@ -377,7 +389,7 @@ export default function MapPage() {
                 alignItems: 'center',
                 gap: '4px',
                 fontSize: '11px',
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
               }}
             >
               <span
@@ -415,7 +427,7 @@ export default function MapPage() {
               padding: '7px 12px',
               background: '#FFFFFF',
               borderRadius: '999px',
-              color: '#6E655E',
+              color: 'var(--color-text-muted)',
               fontSize: '12px',
               boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
             }}

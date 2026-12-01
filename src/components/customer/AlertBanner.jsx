@@ -2,7 +2,7 @@
 // 구독한 카페에 자리가 생기면 화면 위에 알림을 보여줘요.
 
 import { useNavigate } from 'react-router-dom'
-
+import { withParticle } from './particle.js'
 export default function AlertBanner({
   alerts = [],
   dismiss,
@@ -15,11 +15,11 @@ export default function AlertBanner({
   if (!alert) return null
 
   // 실시간 알림과 못 본 알림의 문구를 구분해요.
-  const message = alert.isMissed
-    ? alert.minutesAgo === 0
-      ? `${alert.cafeName}가 방금 여유로 바뀌었어요`
-      : `${alert.cafeName}가 ${alert.minutesAgo}분 전에 여유로 바뀌었어요`
-    : `☕ ${alert.cafeName}에 자리가 생겼어요`
+ const message = alert.isMissed
+  ? alert.minutesAgo === 0
+    ? `${withParticle(alert.cafeName, '이/가')} 방금 여유로 바뀌었어요`
+    : `${withParticle(alert.cafeName, '이/가')} ${alert.minutesAgo}분 전에 여유로 바뀌었어요`
+  : `☕ ${alert.cafeName}에 자리가 생겼어요`
 
   // 알림을 확인하면 읽은 것으로 처리하고 상세로 이동해요.
   function handleOpen() {
@@ -64,7 +64,7 @@ export default function AlertBanner({
           marginBottom: '10px',
           background: '#FFFFFF',
           borderRadius: '16px',
-          border: '1px solid #E6E0D9',
+          border: '1px solid var(--color-border)',
           boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
         }}
       >
@@ -95,7 +95,7 @@ export default function AlertBanner({
               width: '36px',
               height: '36px',
               flexShrink: 0,
-              background: '#5B3A29',
+              background: 'var(--color-primary)',
               color: '#FFFFFF',
               borderRadius: '10px',
               fontSize: '18px',
@@ -116,7 +116,7 @@ export default function AlertBanner({
           >
             <span
               style={{
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 fontSize: '11px',
               }}
             >
@@ -126,7 +126,7 @@ export default function AlertBanner({
 
             <strong
               style={{
-                color: '#1F1A17',
+                color: 'var(--color-text)',
                 fontSize: '13px',
                 lineHeight: 1.5,
               }}
@@ -136,7 +136,7 @@ export default function AlertBanner({
 
             <span
               style={{
-                color: '#6E655E',
+                color: 'var(--color-text-muted)',
                 fontSize: '11px',
               }}
             >
@@ -157,7 +157,7 @@ export default function AlertBanner({
             border: 'none',
             borderRadius: '50%',
             background: '#F4F1ED',
-            color: '#6E655E',
+            color: 'var(--color-text-muted)',
             fontSize: '16px',
             cursor: 'pointer',
           }}

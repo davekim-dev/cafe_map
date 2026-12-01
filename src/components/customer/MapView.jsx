@@ -111,7 +111,7 @@ export default function MapView({ cafes = [], onSelectCafe }) {
           padding: '4px 9px',
           borderRadius: '999px',
           background: '#FFFFFF',
-          color: '#1F1A17',
+          color: 'var(--color-text)',
           border: 'none',
           fontSize: '12px',
           fontWeight: '700',

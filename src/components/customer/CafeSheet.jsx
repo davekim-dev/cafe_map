@@ -55,7 +55,7 @@ export default function CafeSheet({ cafe, onClose }) {
           <div
             style={{
               fontWeight: 600,
-              color: '#1F1A17',
+              color: 'var(--color-text)',
             }}
           >
             {cafe.hours
@@ -63,11 +63,11 @@ export default function CafeSheet({ cafe, onClose }) {
               : '영업시간 정보 없음'}
           </div>
 
-          <div style={{ color: '#6E655E' }}>
+          <div style={{ color: 'var(--color-text-muted)' }}>
             {cafe.category || '카페'}
           </div>
 
-          <div style={{ color: '#6E655E' }}>
+          <div style={{ color: 'var(--color-text-muted)' }}>
             {cafe.address || '주소 정보 없음'}
           </div>
 
@@ -76,7 +76,7 @@ export default function CafeSheet({ cafe, onClose }) {
             <div
               style={{
                 marginTop: '6px',
-                color: '#5B3A29',
+                color: 'var(--color-primary)',
                 fontWeight: 600,
               }}
             >
@@ -115,8 +115,8 @@ export default function CafeSheet({ cafe, onClose }) {
                       style={{
                         padding: '6px 10px',
                         borderRadius: '999px',
-                        background: '#F3ECE6',
-                        color: '#5B3A29',
+                        background: 'var(--color-primary-light)',
+                        color: 'var(--color-primary)',
                         fontSize: '12px',
                         fontWeight: 600,
                       }}
@@ -128,7 +128,7 @@ export default function CafeSheet({ cafe, onClose }) {
                   <span
                     style={{
                       fontSize: '12px',
-                      color: '#6E655E',
+                      color: 'var(--color-text-muted)',
                     }}
                   >
                     아직 등록된 키워드가 없어요.
@@ -141,7 +141,7 @@ export default function CafeSheet({ cafe, onClose }) {
             {status.updatedText && (
               <div
                 style={{
-                  color: '#6E655E',
+                  color: 'var(--color-text-muted)',
                   fontSize: '12px',
                 }}
               >
@@ -153,11 +153,11 @@ export default function CafeSheet({ cafe, onClose }) {
           // 미가입 카페에는 없는 정보를 임의로 표시하지 않아요.
           <div
             style={{
-              background: '#F6F3EF',
+              background: 'var(--color-background)',
               borderRadius: '12px',
               padding: '12px',
               fontSize: '13px',
-              color: '#6E655E',
+              color: 'var(--color-text-muted)',
             }}
           >
             사장님이 아직 가입하지 않은 카페예요.

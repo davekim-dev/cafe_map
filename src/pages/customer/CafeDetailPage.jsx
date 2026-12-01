@@ -2,10 +2,11 @@
 // Figma C3, C3-B, C6 구현
 
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import BackHeader from '../../components/common/BackHeader.jsx'
 import StatusBadge from '../../components/common/StatusBadge.jsx'
 import Button from '../../components/common/Button.jsx'
+import Toast from '../../components/common/Toast.jsx'
 import { useCafe } from '../../services/cafes.js'
 import {
   getDisplayStatus,
@@ -25,7 +26,7 @@ const styles = {
   page: {
     minHeight: '100dvh',
     background: '#FFFFFF',
-    color: '#1F1A17',
+    color: 'var(--color-text)',
   },
   content: {
     padding: '16px',
@@ -34,7 +35,7 @@ const styles = {
     gap: '20px',
   },
   muted: {
-    color: '#6E655E',
+    color: 'var(--color-text-muted)',
     fontSize: '12px',
     lineHeight: 1.7,
   },
@@ -233,7 +234,7 @@ function PartnerDetail({ cafe }) {
         <div
           style={{
             padding: '14px',
-            border: '1px solid #E6E0D9',
+            border: '1px solid var(--color-border)',
             borderRadius: '14px',
             fontSize: '13px',
             lineHeight: 1.8,
@@ -253,7 +254,7 @@ function PartnerDetail({ cafe }) {
                 marginBottom: '8px',
               }}
             >
-              <span style={{ color: '#6E655E' }}>
+              <span style={{ color: 'var(--color-text-muted)' }}>
                 {label}
               </span>
               <span>
@@ -324,13 +325,13 @@ function PartnerDetail({ cafe }) {
                   style={{
                     height: '100%',
                     width: `${(count / maxKeywordCount) * 100}%`,
-                    background: '#5B3A29',
+                    background: 'var(--color-primary)',
                     borderRadius: '999px',
                   }}
                 />
               </div>
 
-              <span style={{ color: '#6E655E' }}>
+              <span style={{ color: 'var(--color-text-muted)' }}>
                 {count}
               </span>
             </div>
@@ -367,7 +368,7 @@ function PartnerDetail({ cafe }) {
                 key={review.id}
                 style={{
                   padding: '14px 0',
-                  borderBottom: '1px solid #E6E0D9',
+                  borderBottom: '1px solid var(--color-border)',
                 }}
               >
                 <div
@@ -388,7 +389,7 @@ function PartnerDetail({ cafe }) {
 
                 <div
                   style={{
-                    color: '#5B3A29',
+                    color: 'var(--color-primary)',
                     fontSize: '12px',
                     marginTop: '6px',
                     fontWeight: 600,
@@ -498,7 +499,7 @@ function NonPartnerDetail({ cafe }) {
               display: 'block',
               textAlign: 'center',
               background: '#FEE500',
-              color: '#1F1A17',
+              color: 'var(--color-text)',
               padding: '14px',
               borderRadius: '12px',
               textDecoration: 'none',
@@ -512,11 +513,73 @@ function NonPartnerDetail({ cafe }) {
     </>
   )
 }
+// 매장 사진을 보여주고, 사진이 없거나 오류가 나면
+// 기존 임시 영역을 표시해요.
+function CafePhoto({ cafe }) {
+  const [failed, setFailed] = useState(false)
 
+  return (
+    <div
+      style={{
+        height: '180px',
+        background: '#D5C5B3',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#897766',
+        fontSize: '13px',
+        overflow: 'hidden',
+      }}
+    >
+      {cafe.photoUrl && !failed ? (
+        <img
+          src={cafe.photoUrl}
+          alt={`${cafe.name} 매장 사진`}
+          onError={() => setFailed(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+          }}
+        />
+      ) : (
+        '매장 사진'
+      )}
+    </div>
+  )
+}
 // 3. 카페 상세 화면의 전체 구성
 export default function CafeDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+    const location = useLocation()
+
+  // 리뷰 등록 후 전달받은 성공 안내를 기억해요.
+  const [notice, setNotice] = useState(
+    () => location.state?.notice || '',
+  )
+
+  // 새로고침해도 같은 안내가 다시 뜨지 않도록
+  // 전달받은 화면 이동 정보를 비워요.
+  useEffect(() => {
+    if (location.state?.notice) {
+      navigate(location.pathname, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location.pathname, location.state, navigate])
+
+  // 성공 안내는 3초 후 자동으로 사라져요.
+  useEffect(() => {
+    if (!notice) return
+
+    const timer = setTimeout(() => {
+      setNotice('')
+    }, 3000)
+
+    return () => clearTimeout(timer)
+  }, [notice])
 
   // 전체 카페가 아닌 선택한 카페 하나만 불러와요.
   const { cafe, loading, error } = useCafe(id)
@@ -527,7 +590,7 @@ export default function CafeDetailPage() {
       <div
         style={{
           padding: '10px 16px',
-          borderBottom: '1px solid #E6E0D9',
+          borderBottom: '1px solid var(--color-border)',
         }}
       >
         <BackHeader
@@ -550,20 +613,11 @@ export default function CafeDetailPage() {
         </p>
       ) : (
         <>
-          {/* 실제 매장 사진 데이터가 없어 임시 영역 사용 */}
-          <div
-            style={{
-              height: '180px',
-              background: '#D5C5B3',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#897766',
-              fontSize: '13px',
-            }}
-          >
-            매장 사진
-          </div>
+                  {/* 실제 매장 사진 또는 임시 사진 영역 */}
+        <CafePhoto
+          key={`${cafe.id}:${cafe.photoUrl ?? ''}`}
+          cafe={cafe}
+        />
 
           <div style={styles.content}>
             {/* 카페 이름 및 기본 정보 */}
@@ -608,9 +662,12 @@ export default function CafeDetailPage() {
             ) : (
               <NonPartnerDetail key={cafe.id} cafe={cafe} />
             )}
-          </div>
+                    </div>
         </>
       )}
+
+      {/* 리뷰 등록 성공 안내 */}
+      <Toast message={notice} />
     </main>
   )
 }
