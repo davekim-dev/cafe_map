@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { loginAsDemo } from '../services/auth.js'
 import Button from '../components/common/Button.jsx'
+import Logo from '../components/common/Logo.jsx'
 
 export default function StartPage() {
   const [loadingRole, setLoadingRole] = useState(null)
@@ -39,21 +40,13 @@ export default function StartPage() {
         justifyItems: 'center',
         padding: '32px 0',
       }}>
-        <div aria-hidden="true" style={{
-          width: '80px',
-          height: '80px',
-          display: 'grid',
-          placeItems: 'center',
-          borderRadius: '22px',
-          backgroundColor: 'white',
-          color: 'var(--color-primary)',
-          fontSize: '36px',
-          fontWeight: 700,
-        }}>
-          여
-        </div>
+        {/* 카페틈 로고 심볼 (배경이 진한 색이라 글자 없이 그림만, 글자는 아래 제목으로) */}
+        <Logo size={80} showText={false} />
 
-        <h1 style={{ margin: '24px 0 8px', fontSize: '30px' }}>카페 여유지도</h1>
+        <h1 style={{ margin: '24px 0 4px', fontSize: '30px' }}>카페틈</h1>
+        <p style={{ margin: '0 0 12px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', color: '#eee4dc' }}>
+          CAFE <span style={{ color: '#C87D55' }}>T</span>EUM
+        </p>
         <p style={{ margin: 0, color: '#eee4dc', lineHeight: 1.5 }}>
           지금 자리 있는 대학가 카페,<br />
           사장님이 직접 알려드려요
